@@ -21,7 +21,7 @@ class Pipeline:
 
     def __init__(self, vehicle_detector, plate_detector=None, reader=None,
                  read_every: int = 1, min_plate_width: int = 100, padding: float = 0.10,
-                 voter: PlateVoter | None = None, lost_after: int = 45, verbose: bool = True):
+                 voter: PlateVoter | None = None, lost_after: int = 32, verbose: bool = True):
         self.vehicle_detector = vehicle_detector
         self.plate_detector = plate_detector
         self.reader = reader

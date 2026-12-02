@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from contextlib import contextmanager
 from datetime import datetime
 
 from PySide6.QtCore import QDateTime, Qt
@@ -35,6 +36,21 @@ def make_table(columns: tuple[str, ...], stretch: int) -> QTableWidget:
     h.setSectionResizeMode(QHeaderView.ResizeToContents)
     h.setSectionResizeMode(stretch, QHeaderView.Stretch)
     return t
+
+
+@contextmanager
+def filling(table: QTableWidget):
+    """Fill a table without re-measuring every column after each setItem."""
+    header = table.horizontalHeader()
+    modes = [header.sectionResizeMode(c) for c in range(table.columnCount())]
+    header.setSectionResizeMode(QHeaderView.Interactive)
+    table.setUpdatesEnabled(False)
+    try:
+        yield table
+    finally:
+        for c, mode in enumerate(modes):
+            header.setSectionResizeMode(c, mode)
+        table.setUpdatesEnabled(True)
 
 
 def cell(text, color: str | None = None, bold: bool = False, data=None) -> QTableWidgetItem:
@@ -138,28 +154,28 @@ class LogsPage(Page):
             rows = [s for s in rows if (s.review or "none") == review]
         names = {s.id: s.name for s in self.ctx.storage.sources.all()}
         wanted = {w.plate for w in self.ctx.storage.wanted.all(active_only=True)}
-        t = self.s_table
-        t.setSortingEnabled(False)
-        t.setRowCount(len(rows))
-        for r, s in enumerate(rows):
-            plate = s.final_plate or s.plate or "UNREAD"
-            color = theme.STATUS_COLORS.get(s.status, theme.TEXT)
-            values = [
-                cell(s.first_seen[:19], data=s.id),
-                cell(plate, theme.DANGER if s.final_plate in wanted else theme.TEXT, bold=True),
-                cell(STATUS_TAGS.get(s.status, s.status), color),
-                cell({"pending": "PENDING", "done": "DONE"}.get(s.review, "—"),
-                     theme.WARN if s.review == "pending" else theme.MUTED),
-                cell(names.get(s.source_id, "?")),
-                cell(s.vehicle_type.upper()),
-                cell((s.color or "—").upper()),
-                cell(s.track_id),
-                cell(s.reads),
-                cell(f"{s.share:.2f}"),
-            ]
-            for c, item in enumerate(values):
-                t.setItem(r, c, item)
-        t.setSortingEnabled(True)
+        with filling(self.s_table) as t:
+            t.setSortingEnabled(False)
+            t.setRowCount(len(rows))
+            for r, s in enumerate(rows):
+                plate = s.final_plate or s.plate or "UNREAD"
+                color = theme.STATUS_COLORS.get(s.status, theme.TEXT)
+                values = [
+                    cell(s.first_seen[:19], data=s.id),
+                    cell(plate, theme.DANGER if s.final_plate in wanted else theme.TEXT, bold=True),
+                    cell(STATUS_TAGS.get(s.status, s.status), color),
+                    cell({"pending": "PENDING", "done": "DONE"}.get(s.review, "—"),
+                         theme.WARN if s.review == "pending" else theme.MUTED),
+                    cell(names.get(s.source_id, "?")),
+                    cell(s.vehicle_type.upper()),
+                    cell((s.color or "—").upper()),
+                    cell(s.track_id),
+                    cell(s.reads),
+                    cell(f"{s.share:.2f}"),
+                ]
+                for c, item in enumerate(values):
+                    t.setItem(r, c, item)
+            t.setSortingEnabled(True)
         more = "  (limit reached: narrow the filters)" if len(rows) >= LIMIT else ""
         confirmed = sum(1 for s in rows if s.status == "confirmed")
         self.s_counter.setText(f"> {len(rows)} SIGHTINGS  ·  {confirmed} CONFIRMED  ·  "
@@ -201,16 +217,16 @@ class LogsPage(Page):
         events = self.ctx.storage.events.recent(limit=LIMIT, kind=self.e_kind.currentData(),
                                                 level=self.e_level.currentData(),
                                                 text=self.e_text.text().strip() or None)
-        t = self.e_table
-        t.setSortingEnabled(False)
-        t.setRowCount(len(events))
-        for r, e in enumerate(events):
-            color = LEVEL_COLORS.get(e.level, theme.TEXT)
-            values = [cell(e.time[:19], data=e.sighting_id), cell(e.level.upper(), color), cell(e.kind.upper()),
-                      cell(e.plate or "—", bold=bool(e.plate)), cell(e.message, color)]
-            for c, item in enumerate(values):
-                t.setItem(r, c, item)
-        t.setSortingEnabled(True)
+        with filling(self.e_table) as t:
+            t.setSortingEnabled(False)
+            t.setRowCount(len(events))
+            for r, e in enumerate(events):
+                color = LEVEL_COLORS.get(e.level, theme.TEXT)
+                values = [cell(e.time[:19], data=e.sighting_id), cell(e.level.upper(), color), cell(e.kind.upper()),
+                          cell(e.plate or "—", bold=bool(e.plate)), cell(e.message, color)]
+                for c, item in enumerate(values):
+                    t.setItem(r, c, item)
+            t.setSortingEnabled(True)
         alerts = sum(1 for e in events if e.level == "alert")
         self.e_counter.setText(f"> {len(events)} EVENTS  ·  {alerts} ALERTS")
 

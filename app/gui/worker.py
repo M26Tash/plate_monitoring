@@ -39,6 +39,8 @@ class PipelineWorker(QThread):
         self._stop = threading.Event()
         self._resume = threading.Event()
         self._resume.set()
+        self._frame_free = threading.Event()
+        self._frame_free.set()
 
     def pause(self) -> None:
         self._resume.clear()
@@ -51,6 +53,9 @@ class PipelineWorker(QThread):
     def stop(self) -> None:
         self._stop.set()
         self._resume.set()
+
+    def frame_shown(self) -> None:
+        self._frame_free.set()
 
     @property
     def paused(self) -> bool:
@@ -88,7 +93,9 @@ class PipelineWorker(QThread):
                         self._publish(recorder.record(result), watchlist)
                     elapsed = time.perf_counter() - started
                     speed = frames / elapsed if elapsed else 0.0
-                    self.frame_ready.emit(to_qimage(draw(frame, tracks)), frames, total, speed)
+                    if self._frame_free.is_set():
+                        self._frame_free.clear()
+                        self.frame_ready.emit(to_qimage(draw(frame, tracks)), frames, total, speed)
                 for result in pipeline.flush():
                     self._publish(recorder.record(result), watchlist)
             state = "stopped" if self._stop.is_set() else "finished"

@@ -34,7 +34,7 @@ class PlateDetector:
             return None
 
         crop = frame[r.y1:r.y2, r.x1:r.x2]
-        result = self.model.predict(crop, conf=self.conf, imgsz=self.imgsz, verbose=False)[0]
+        result = self.model.predict(crop, conf=self.conf, imgsz=self.imgsz, rect=False, verbose=False)[0]
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
             return None
