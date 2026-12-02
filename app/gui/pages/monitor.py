@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QDateTime, QRectF, Qt
+from PySide6.QtCore import QDateTime, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
                                QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -212,6 +212,7 @@ class MonitorPage(Page):
     def build(self) -> None:
         self.worker: PipelineWorker | None = None
         self.counts = {"vehicles": 0, "confirmed": 0, "review": 0}
+        self._data_changed = QTimer(self, singleShot=True, interval=1000, timeout=self.ctx.bus.data_changed.emit)
 
         controls = Panel("Source", meta="FILE · CAMERA · STREAM")
         row = QHBoxLayout()
@@ -381,6 +382,8 @@ class MonitorPage(Page):
         elif state == "running":
             self.video.set_overlay("")
         elif state in ("finished", "stopped", "failed"):
+            if state == "finished":
+                self.progress.setValue(self.progress.maximum())
             self.video.set_overlay(f"RUN {state.upper()}")
             self.readout.setText(self._summary(state))
         self.ctx.bus.pipeline_state.emit(state)
@@ -396,6 +399,8 @@ class MonitorPage(Page):
             self.progress.setRange(0, 0)
         of = f"/{total}" if total else ""
         self.readout.setText(f"> FRAME {frame}{of}   ·   {fps:.1f} FPS   ·   " + self._counts_text())
+        if self.worker is not None:
+            self.worker.frame_shown()
 
     def _on_sighting(self, s: Sighting) -> None:
         self.counts["vehicles"] += 1
@@ -413,7 +418,8 @@ class MonitorPage(Page):
         self.feed.setItemWidget(item, row)
         while self.feed.count() > FEED_LIMIT:
             self.feed.takeItem(self.feed.count() - 1)
-        self.ctx.bus.data_changed.emit()
+        if not self._data_changed.isActive():
+            self._data_changed.start()
 
     def _counts_text(self) -> str:
         c = self.counts

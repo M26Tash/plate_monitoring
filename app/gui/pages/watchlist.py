@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from app.gui import theme
 from app.gui.pages.base import Page
+from app.gui.pages.logs import filling
 from app.gui.widgets import Panel
 from app.services.review import is_turkish
 from app.services.watchlist import PRIORITIES, WatchlistService
@@ -154,22 +155,23 @@ class WatchlistPage(Page):
         stats = self.ctx.storage.sightings.plate_stats()
         self.items = [w for w in self.ctx.storage.wanted.all()
                       if not text or text in w.plate or text in w.reason.upper()]
-        self.table.setRowCount(len(self.items))
-        for r, w in enumerate(self.items):
-            seen, last = stats.get(w.plate, (0, None))
-            cells = (w.plate, w.priority.upper(), w.reason, "ACTIVE" if w.active else "PAUSED",
-                     str(seen), (last or "—")[:19], (w.added_at or "")[:16])
-            for c, value in enumerate(cells):
-                item = QTableWidgetItem(value)
-                if c == 0:
-                    item.setFont(theme.mono(11, bold=True))
-                if c == 1:
-                    item.setForeground(QColor(PRIORITY_COLORS[w.priority]))
-                if c == 3:
-                    item.setForeground(QColor(theme.OK if w.active else theme.MUTED))
-                if c == 4 and seen:
-                    item.setForeground(QColor(theme.DANGER))
-                self.table.setItem(r, c, item)
+        with filling(self.table):
+            self.table.setRowCount(len(self.items))
+            for r, w in enumerate(self.items):
+                seen, last = stats.get(w.plate, (0, None))
+                cells = (w.plate, w.priority.upper(), w.reason, "ACTIVE" if w.active else "PAUSED",
+                         str(seen), (last or "—")[:19], (w.added_at or "")[:16])
+                for c, value in enumerate(cells):
+                    item = QTableWidgetItem(value)
+                    if c == 0:
+                        item.setFont(theme.mono(11, bold=True))
+                    if c == 1:
+                        item.setForeground(QColor(PRIORITY_COLORS[w.priority]))
+                    if c == 3:
+                        item.setForeground(QColor(theme.OK if w.active else theme.MUTED))
+                    if c == 4 and seen:
+                        item.setForeground(QColor(theme.DANGER))
+                    self.table.setItem(r, c, item)
         active = sum(1 for w in self.items if w.active)
         self.counter.setText(f"> {len(self.items)} PLATES  ·  {active} ACTIVE")
         self._selection_changed()

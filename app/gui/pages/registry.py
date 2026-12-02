@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QLay
 
 from app.gui import theme
 from app.gui.pages.base import Page
-from app.gui.pages.logs import cell, make_table
+from app.gui.pages.logs import cell, filling, make_table
 from app.gui.pages.monitor import STATUS_TAGS
 from app.gui.pages.review import CropBox
 from app.gui.sighting_dialog import SightingDialog
@@ -127,15 +127,16 @@ class RegistryPage(Page):
         self.items = self.ctx.storage.vehicles.search(self.search.text())
         t = self.table
         t.blockSignals(True)
-        t.setRowCount(len(self.items))
-        for r, v in enumerate(self.items):
-            seen, last = stats.get(v.plate, (0, None))
-            values = [cell(v.plate, theme.DANGER if v.plate in wanted else theme.TEXT, bold=True),
-                      cell(v.owner_name or "—"), cell(v.owner_city or "—"), cell(v.make_model or "—"),
-                      cell((v.color or "—").upper()), cell((v.vehicle_type or "—").upper()),
-                      cell(seen), cell((last or "—")[5:16] if last else "—")]
-            for c, item in enumerate(values):
-                t.setItem(r, c, item)
+        with filling(t):
+            t.setRowCount(len(self.items))
+            for r, v in enumerate(self.items):
+                seen, last = stats.get(v.plate, (0, None))
+                values = [cell(v.plate, theme.DANGER if v.plate in wanted else theme.TEXT, bold=True),
+                          cell(v.owner_name or "—"), cell(v.owner_city or "—"), cell(v.make_model or "—"),
+                          cell((v.color or "—").upper()), cell((v.vehicle_type or "—").upper()),
+                          cell(seen), cell((last or "—")[5:16] if last else "—")]
+                for c, item in enumerate(values):
+                    t.setItem(r, c, item)
         t.blockSignals(False)
         self.counter.setText(f"> {len(self.items)} VEHICLES  ·  {sum(1 for v in self.items if v.plate in wanted)} ON WATCHLIST")
         row = next((i for i, v in enumerate(self.items) if v.plate == keep_plate), 0 if self.items else -1)

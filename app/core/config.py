@@ -12,7 +12,7 @@ OCR_READER = "cct-s-v2-global-model"
 OCR_PADDING = 0.10
 OCR_READ_EVERY = 1
 
-TRACKER = "botsort.yaml"
+TRACKER = str(ROOT / "app" / "vehicles" / "botsort.yaml")
 
 DISPLAY_MAX_WIDTH = 1280
 
